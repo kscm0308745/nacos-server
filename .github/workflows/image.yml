@@ -1,0 +1,32 @@
+name: push versioned image to aliyun
+
+on:
+  push:
+    tags: [ '*' ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Extract tag name
+        id: get_tag
+        run: echo "TAG=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
+
+      - name: Pull image with the same tag and make a tag
+        run: |
+          docker pull nacos/nacos-server:${{ steps.get_tag.outputs.TAG }}
+          docker tag nacos/nacos-server:${{ steps.get_tag.outputs.TAG }} registry.cn-shanghai.aliyuncs.com/aliyunwsc/nacos:${{ steps.get_tag.outputs.TAG }}
+
+      - name: Login to Aliyun Docker Hub
+        uses: docker/login-action@v4
+        with:
+          registry: registry.cn-shanghai.aliyuncs.com
+          username: ${{ secrets.ALIYUN_DOCKER_USER }}
+          password: ${{ secrets.ALIYUN_DOCKER_PAT }}
+
+      - name: push the image and clean local images
+        run: |
+          docker push registry.cn-shanghai.aliyuncs.com/aliyunwsc/nacos:${{ steps.get_tag.outputs.TAG }}
+          docker rmi registry.cn-shanghai.aliyuncs.com/aliyunwsc/nacos:${{ steps.get_tag.outputs.TAG }} nacos/nacos-server:${{ steps.get_tag.outputs.TAG }}
+
